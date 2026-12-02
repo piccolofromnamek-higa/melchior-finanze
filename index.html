@@ -96,6 +96,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 <div class="two"><label>Servizio<select id="srv"><option>Luce</option><option>Gas</option><option>Acqua</option><option>Internet</option><option>Telefono</option></select></label><label>Consumo<input id="cons" placeholder="es. 182 kWh"></label></div>
 <div class="two"><label>Periodo dal<input id="pf" type="date"></label><label>Periodo al<input id="pt" type="date"></label></div>
 </div>
+<details><summary class="sub">Testo letto dalla foto</summary><pre id="raw" style="white-space:pre-wrap;font-size:.75rem;color:var(--mute);max-height:160px;overflow:auto"></pre></details>
 <div class="sug" id="dup" hidden>Possibile duplicato: nel registro c’è già un documento con stessa data, fornitore e importo.</div>
 </div>
 <div class="acts"><button class="sec" id="cancel" type="button">Annulla</button><button class="pri" id="save" type="button">Salva nel registro</button></div>
@@ -147,7 +148,12 @@ function parse(t){
  if(m)o.d=(m[3].length===2?"20"+m[3]:m[3])+"-"+m[2]+"-"+m[1];
  L.forEach(function(l){var n=(l.match(/\d{1,6}[.,]\d{2}\b/g)||[]).map(function(x){return parseFloat(x.replace(",","."))});all=all.concat(n);if(n.length&&/total|importo|da pagare/i.test(l))best=Math.max.apply(null,[best].concat(n))});
  o.a=best||(all.length?Math.max.apply(null,all):"");
- var bd=4;L.slice(0,6).forEach(function(l){SUPS.forEach(function(c){var lc=l.toLowerCase(),cc=c.toLowerCase(),d=lc.indexOf(cc)>=0?0:lev(lc,cc);if(d<bd){bd=d;o.s=c}})});
+ var tl=t.toLowerCase(),bl=0,tc={},SW=/italia|farmacia|spazio|store|center|superstore|toys|bar|srl|spa/;
+ SUPS.forEach(function(c){c.toLowerCase().split(/[^a-z0-9]+/).forEach(function(w){tc[w]=(tc[w]||0)+1})});
+ SUPS.forEach(function(c){var cc=c.toLowerCase(),k=tl.indexOf(cc)>=0?cc.length:0;
+  if(!k)cc.split(/[^a-z0-9]+/).forEach(function(w){if(w.length>=4&&tc[w]===1&&!SW.test(w)&&tl.indexOf(w)>=0)k=Math.max(k,w.length)});
+  if(k>bl){bl=k;o.s=c}});
+ if(!o.s){var bd=99;L.slice(0,8).forEach(function(l){if(l.length<5)return;SUPS.forEach(function(c){var d=lev(l.toLowerCase(),c.toLowerCase());if(d<=Math.floor(c.length*.25)&&d<bd){bd=d;o.s=c}})})}
  if(!o.s&&L.length)o.s=L[0].slice(0,40);
  return o;
 }
@@ -156,7 +162,7 @@ $("file").onchange=async function(e){
  var f=e.target.files[0];e.target.value="";if(!f)return;
  if(f.type.indexOf("image")!==0){toast("Per ora carica una foto, non un PDF.");return}
  fname=f.name;var o;
- try{o=parse(await read(f))}catch(x){$("scs").textContent="Scontrino o bolletta";toast("Lettura non riuscita. Controlla la connessione e riprova.");return}
+ try{var tx=await read(f);$("raw").textContent=tx;o=parse(tx)}catch(x){$("scs").textContent="Scontrino o bolletta";toast("Lettura non riuscita. Controlla la connessione e riprova.");return}
  $("scs").textContent="Scontrino o bolletta";$("img").src=URL.createObjectURL(f);
  var h=rows.filter(function(r){return r.s===o.s}).sort(function(a,b){return a.d<b.d?1:-1})[0];
  setType(o.t);$("sup").value=o.s;$("desc").value=o.t==="Bolletta"?"Bolletta":(h?h.x:"");
