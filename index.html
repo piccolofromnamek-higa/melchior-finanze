@@ -90,6 +90,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 <div class="sug" id="sug" hidden><span id="sugt"></span><button type="button" id="sugb">Usa questo</button></div>
 <label>Descrizione<input id="desc"></label>
 <div class="two"><label>Data documento<input id="date" type="date"></label><label>Importo (€)<input id="amt" type="number" step="0.01" inputmode="decimal"></label></div>
+<div id="cand" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"></div>
 <div class="two"><label>Categoria<select id="cat"></select></label><label>Metodo di pagamento<select id="met"></select></label></div>
 <div class="two"><label>Stato pagamento<select id="st"><option>Pagato</option><option>Da pagare</option></select></label><label>Numero documento<input id="num"></label></div>
 <div id="bol" class="f" hidden>
@@ -157,8 +158,11 @@ function parse(t){
  var L=t.split("\n").map(function(s){return s.trim()}).filter(Boolean),all=[],best=0,o={t:/bolletta|fattura n|\bkwh\b|\bsmc\b/i.test(t)?"Bolletta":"Scontrino",s:"",a:"",d:""};
  var m=t.match(/(\d{2})[\/.\-](\d{2})[\/.\-](\d{4}|\d{2})\b/);
  if(m)o.d=(m[3].length===2?"20"+m[3]:m[3])+"-"+m[2]+"-"+m[1];
- L.forEach(function(l){var n=(l.match(/\d{1,6}[.,]\d{2}\b/g)||[]).map(function(x){return parseFloat(x.replace(",","."))});all=all.concat(n);if(n.length&&/total|importo|da pagare/i.test(l))best=Math.max.apply(null,[best].concat(n))});
- o.a=best||(all.length?Math.max.apply(null,all):"");
+ var cd=[],cn={},bc=0;
+ L.forEach(function(l){var n=(l.match(/\d{1,6}[.,]\d{2}\b/g)||[]).map(function(x){return parseFloat(x.replace(",","."))});all=all.concat(n);if(n.length&&/total|importo|da pagare|credi|carte|bancomat/i.test(l))cd=cd.concat(n)});
+ cd.forEach(function(v){cn[v]=(cn[v]||0)+1});o.k=Object.keys(cn).map(Number);
+ cd.forEach(function(v){if(cn[v]>=bc){bc=cn[v];o.a=v}});
+ if(o.a===""&&all.length)o.a=Math.max.apply(null,all);
  var tl=t.toLowerCase(),bl=0,tc={},SW=/italia|farmacia|spazio|store|center|superstore|toys|bar|srl|spa/;
  SUPS.forEach(function(c){c.toLowerCase().split(/[^a-z0-9]+/).forEach(function(w){tc[w]=(tc[w]||0)+1})});
  SUPS.forEach(function(c){var cc=c.toLowerCase(),k=tl.indexOf(cc)>=0?cc.length:0;
@@ -188,11 +192,12 @@ $("cgo").onclick=async function(){
  $("scs").textContent="Scontrino o bolletta";$("img").src=URL.createObjectURL(f);
  var h=rows.filter(function(r){return r.s===o.s}).sort(function(a,b){return a.d<b.d?1:-1})[0];
  setType(o.t);$("sup").value=o.s;$("desc").value=o.t==="Bolletta"?"Bolletta":(h?h.x:"");
- $("date").value=o.d||new Date().toISOString().slice(0,10);$("amt").value=o.a;
+ $("date").value=o.d||new Date().toISOString().slice(0,10);$("amt").value=o.a;$("cand").innerHTML=o.k.length>1?'<span class="sub">Importi letti, tocca quello giusto:</span>'+o.k.map(function(v){return '<button type="button" class="ghost" data-v="'+v+'">'+eur(v)+'</button>'}).join(""):"";
  $("cat").value=o.t==="Bolletta"?"Casa e bollette":(h&&h.c)||"Altro";$("met").value=(h&&h.m)||"Postepay";
  $("st").value="Pagato";$("num").value="";$("cons").value="";$("pf").value="";$("pt").value="";
  suggest();dupe();$("ov").classList.add("on");
 };
+$("cand").onclick=function(e){var b=e.target.closest("button");if(b){$("amt").value=b.dataset.v;dupe()}};
 function close(){$("ov").classList.remove("on")}
 $("cancel").onclick=close;
 $("ov").onclick=function(e){if(e.target===$("ov"))close()};
